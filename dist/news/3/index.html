@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="ie=edge"><title>bmidi: The challenges of designing a MIDI-To-Motion Engine</title><link rel="stylesheet" href="/style.css"><link rel="icon" type="image/x-icon" href="/favicon.svg"></head><body><main><div style="display: flex;flex-direction: row;align-items: flex-start;justify-content: flex-start;box-sizing: border-box;"><div style="display: flex; flex-direction: column;"><p><a href="/"><img src="https://raw.githubusercontent.com/Hydle-Research-Group/media/main/logos/logo-dark.svg" width="100px"/></a></p></div><div style="flex-grow: 1;"></div><div style="display: flex; flex-direction: column;"><p><a href="/">Home</a> <a href="/news/">/ News</a> <a href="/research/">/ Research</a> <a href="/about/">/ About</a></p></div></div><div style="display: flex;flex-direction: row;align-items: center;justify-content: center;box-sizing: border-box;"><div style="flex-grow: 1;"></div><div style="display: flex; flex-direction: column;"><h1>bmidi: The challenges of designing a MIDI-To-Motion Engine</h1>
+<p>Showcasing bmidi, a MIDI animation system for Blender</p>
+<p><em>September 7th, 2026</em></p>
+<hr>
+<p>Over the last few weeks, we've been developing <a href="https://github.com/Hydle-Research-Group/bmidi">bmidi</a>, a node-based MIDI animation system for Blender. This project was inspired by <a href="https://en.wikipedia.org/wiki/Animusic">Animusic</a>, a now shutdown company specialized in musical animations.</p>
+<h2>Initial Progress</h2>
+<p>Before HRG, the repository was a small passion project with only a couple hundred lines of Python. The implementation consisted of &quot;instrument and composition&quot; logic that was wrapped into a small Blender UI panel.</p>
+<p>An instrument classified one single object, that would then be animated. This animation could be a swing, rotation, or move, as long as it happened exactly when a MIDI note was played in a file. Compositions contained a collection of instruments, animating each one dynamically to its corresponding note. A composition withheld a prefix so that its instrument's names would be in the format <code>[prefix][note number]</code>.</p>
+<p>As HRG was founded, we naturally inherited the repository to work on and maintain. bmidi needed a complete overhaul in order to become a proper animation system.</p>
+<h2>Frame Controller Logic</h2>
+<p>When we proposed ideas for bmidi's new system, one idea remained apparent; <strong>frames</strong>. The idea is that a single MIDI note would trigger a collection of frames, animating those frames every time the note is played.</p>
+<p>The frames give customizability, as an animation could be triggered before, after, or even during a note. Frames have individual properties, such as location, rotation (Euler), scale, so the full system behaved much like manual key-framing.</p>
+<p>This idea worked flawlessly, as sequences of objects could be animated (by using the prefix syntax) and the animations were fully user-defined.</p>
+<h2>Robotics &amp; Scheduling</h2>
+<p>The hole only dug deeper when we decided to explore robotic animations next (e.g. a robot playing a drum set)</p>
+<p>At its simplest, a robot could be controlled by animating it's hands. Blender handles the inverse kinematics, so bmidi's job was to move the hand (IK target) to desired locations (note) on each note.</p>
+<p>Given multiple arms in a robot (usually 2), we decided to implement a scheduling system. Our scheduling system could dynamically move arms depending on which were closest and which were busy.</p>
+<p>The scheduling system worked in three ways:</p>
+<ol>
+<li><strong>Find the closest arm</strong>: Compare each <code>hand</code> distance to <code>note</code>, sorting by the smallest distance first into <code>candidates</code>.</li>
+<li><strong>Determine timing and choose another</strong>: If <code>candidates[0]</code> move duration less than next <code>note</code> time, use the next closest target (<code>candidates[1]</code>)</li>
+<li><strong>Return to home</strong>: If no next <code>note</code> or next <code>note</code> time is greater than <code>candidates[0]</code> return duration, return to original animation position.</li>
+</ol>
+<p>While this system worked, it remained unstable due to issues with certain arms being naturally &quot;favored&quot; by the scheduler. The scheduler was later removed.</p>
+<h2>Back To Frames</h2>
+<p>What we hadn't came across yet is that all development tied back to frames. There was almost an epiphany moment when it was realized that every note is just an individual animation. No fancy motion logic, no scheduling, just a set of keyframes.</p>
+<p>Once this was established, the overhaul of an overhaul began, with the new frame logic being conceptualized.</p>
+<p>The problem was that originally, the frame logic had a flow that looked like:</p>
+<pre><code class="language-md">MIDI Data -&gt; Objects -&gt; Frames
+</code></pre>
+<p>We wanted a flow with frames and objects flipped, like:</p>
+<pre><code class="language-md">MIDI Data -&gt; Frames -&gt; Objects 
+</code></pre>
+<p>The intention is that the system could gather frames by notes, effectively communicating &quot;note 60 holds 10 frames animating object 1 and object 2&quot;</p>
+<h2>A node editor was the natural solution</h2>
+<p>This flow practically wrote itself into a node editor, with Blender's Python API assisting in the implementation of the editor itself.</p>
+<figure>
+  <video controls preload>
+    <source
+      src="https://raw.githubusercontent.com/Hydle-Research-Group/media/main/video/bmidi/1.webm"
+    />
+  </video>
+  <figcaption>Animating basic drumming using bmidi's node editor</figcaption>
+</figure>
+<p>The node editor contains various node types to represent this flow, allowing a visual &quot;graph&quot; of the animation to be created.</p>
+<ul>
+<li><code>MIDI Data</code>: the &quot;root&quot; node of the graph, containing the MIDI file and data.</li>
+<li><code>MIDI Data Filter</code>: a node for filtering input MIDI data based on a specific note and channel.</li>
+<li><code>Frame Collection</code>: a node for animating objects given the input MIDI data.</li>
+</ul>
+<p><strong>MIDI Data Node</strong></p>
+<p><code>MIDI Data</code> nodes contain a MIDI file and have an output for the parsed MIDI data.</p>
+<p><strong>MIDI Data Filter Node</strong></p>
+<p><code>MIDI Data Filter</code> nodes filter input MIDI data based on a specified note and channel, outputting the filtered data.</p>
+<p><strong>Frame Collection Node</strong></p>
+<p><code>Frame Collection</code> nodes describe a set of frames that occur during certain triggers (e.g., when a note starts)</p>
+<p>These frames act either on a specific object, or a <em>target prefix</em>, where target prefixes are in the format <code>[prefix][note number]</code> (much similar to compositions mentioned above.)</p>
+<p><em>You can read more about bmidi's nodes <a href="https://github.com/Hydle-Research-Group/bmidi#using-bmidis-node-editor">here</a>.</em></p>
+<h2>Why bmidi?</h2>
+<p>bmidi was created so that in-house software isn't the only option to animating MIDI. While niche and not a profitable market, MIDI-To-Motion systems <strong>still</strong> remain behind closed doors (including Animusic's ANIMUSIC studio and <a href="https://laserslightsandmusic.com/">LLM's</a> MIDAS)</p>
+<figure>
+  <video controls preload>
+    <source
+      src="https://raw.githubusercontent.com/Hydle-Research-Group/media/main/video/bmidi/2.webm"
+    />
+  </video>
+  <figcaption>A drumming robot controlled entirely by bmidi</figcaption>
+</figure>
+<p>bmidi open sources the months of research and development typically put into a MIDI-To-Motion engine, all into a Blender-native node editor. Anyone can use it, for free.</p>
+</div><div style="flex-grow: 1;"></div></div><div style="display: flex; flex-direction: column;"><hr></div><div style="flex-grow: 1;"></div><div style="display: flex;flex-direction: row;align-items: flex-start;justify-content: flex-start;box-sizing: border-box;"><div style="display: flex; flex-direction: column;"><p>© 2026 Hydle Research Group</p></div><div style="flex-grow: 1;"></div><div style="display: flex; flex-direction: column;"><p><a href="/">Home</a> <a href="/news/">/ News</a> <a href="/research/">/ Research</a> <a href="/about/">/ About</a></p></div></div></main></body></html>
