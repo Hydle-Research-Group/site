@@ -1,5 +1,5 @@
 .section site_link_bar:
-   md "[Home](/) [/ News](/news/) [/ Research](/research/) [/ About](/about/) [/ AIF](/aif/)"
+   md "[Home](/) [/ News](/news/) [/ Research](/research/) [/ About](/about/)"
 
 .section nav_bar:
     ld horizontal, left
@@ -40,7 +40,7 @@
     md "# News"
     md "See our latest announcements and research"
     md "### [bmidi: The challenges of designing a MIDI-To-Motion Engine](/news/3/) - September 7th, 2026"
-    md "### [Introducing the AIF Certification](/news/2/) - August 14th, 2026"
+    md "### [Making our own parts](/news/2/) - July 22nd, 2026"
     md "### [Launching Hydle Research Group](/news/1/) - June 6th, 2026"
     md "<hr>"
     str
@@ -55,7 +55,7 @@
     str
     jmp footer
 
-.page "Introducing the AIF Certification", "/news/2/":
+.page "Making our own parts", "/news/2/":
     jmp nav_bar
     ld horizontal, center
     exp
@@ -86,14 +86,5 @@
     mdf "src/about.md"
     exp
     str
-    str
-    jmp footer
-
-.page "AIF", "/aif/":
-    jmp nav_bar
-    ld vertical, center
-    exp
-    mdf "src/aif.md"
-    exp
     str
     jmp footer
