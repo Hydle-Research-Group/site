@@ -21,7 +21,7 @@
     jmp nav_bar
     ld vertical, center
     md "# Welcome to Hydle Research Group"
-    md "We are dedicated to engineering and applied research in various scientific fields."
+    md "We are dedicated to engineering and applied research in various fields."
     md "<button
         onclick=\"window.location.href = '/research/';\">
         See our research
